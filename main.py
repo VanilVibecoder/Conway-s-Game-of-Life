@@ -1,5 +1,7 @@
 import random
+from turtle import position
 import pygame
+from pygame.mixer_music import play
 
 
 pygame.init()
@@ -21,10 +23,52 @@ display = pygame.display.set_mode((WIDTH, HEIGHT))  # Создаёт окно
 clock = pygame.time.Clock()  # Позволяет управлять частотой кадров
 
 
+def adjust_grid(positions):
+    all_neighbors = set()
+    new_positions = set()
+
+    for position in positions:
+        neighbors = get_neighbors(position)
+        all_neighbors.update(neighbors)  # type: ignore
+
+        neighbors = list(filter(lambda x: x in positions, neighbors))  # type: ignore
+
+        if len(neighbors) in [2, 3]:
+            new_positions.add(position)
+
+    for position in all_neighbors:
+        neighbors = get_neighbors(position)
+        neighbors = list(filter(lambda x: x in positions, neighbors))  # type: ignore
+
+        if len(neighbors) == 3:
+            new_positions.add(position)
+
+    return new_positions
+
+
+def get_neighbors(pos):
+    x, y = pos
+
+    neighbors = []
+
+    for dx in [-1, 0, 1]:
+        if x + dx < 0 or x + dx >= GRID_WIDTH:
+            continue
+        for dy in [-1, 0, 1]:
+            if y + dy < 0 or y + dy >= GRID_HEIGHT:
+                continue
+            if dx == 0 and dy == 0:
+                continue
+
+            neighbors.append((x + dx, y + dy))
+
+    return neighbors
+
+
 def gen(number: int):
     return set(
         [
-            (random.randrange(0, GRID_HEIGHT), random.randrange(0, GRID_WIDTH))
+            (random.randrange(0, GRID_WIDTH), random.randrange(0, GRID_HEIGHT))
             for _ in range(number)
         ]
     )
@@ -50,10 +94,22 @@ def main():
     running = True
     playing = False
 
+    count = 0
+    update_freq = 120
+
     positions = set()
     positions.add((10, 10))
     while running:
         clock.tick(FPS)  # Предотвращает избыточно быстрое выполнение
+
+        if playing:
+            count += 1
+
+        if count >= update_freq:
+            count = 0
+            positions = adjust_grid(positions)
+
+        pygame.display.set_caption("Playing" if playing else "Paused")
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -79,13 +135,14 @@ def main():
                 if event.key == pygame.K_c:
                     positions = set()
                     playing = False
-                    
-                if event.key == pygame.K_g:
-                    positions = gen(random.randint(2, 5) * CELL_SIZE)
+                    count = 0
 
-        display.fill(GREY)
-        draw_grid(positions)
-        pygame.display.update()
+                if event.key == pygame.K_g:
+                    positions = gen(random.randint(4, 8) * CELL_SIZE)
+
+        display.fill(GREY)  # заливка серым
+        draw_grid(positions)  # нарисовать сетку
+        pygame.display.update()  # отрисовывать x мс кадров (что то в этом духе)
 
     pygame.quit()
 
